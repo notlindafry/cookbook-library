@@ -12,7 +12,7 @@ export interface Recipe {
   notes: string;
   /** 1-based row number in the source sheet (for write-back). */
   row?: number;
-  /** Cuisine, if a pre-tagged data/cuisines.json is present. */
+  /** Cuisine from the sheet's Cuisine column (values follow its Tagging rules tab). */
   cuisine?: string;
   /** URLs the user rejected for this recipe; the finder never re-suggests them. */
   rejectedLinks?: string[];
