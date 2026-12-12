@@ -197,22 +197,24 @@ This is the recurring routine for adding a cookbook to the catalogue. Do these f
 in order; after the last one, the new recipes show up in search and in the **Cuisine**
 filter.
 
-1. **Load the book's ISBN into your [Eat Your Books](https://www.eatyourbooks.com/)
-   library.** This indexes the book so its recipes become available to export.
-2. **Export the recipes to CSV.** In Eat Your Books, search for the book in *your* library,
-   open it, view it **as recipes**, and export to CSV. **Export at most 200 recipes per
-   file** — if the book has more, split it across multiple exports.
-3. **Format the CSV in the relevant Chat project.** Load the exported CSV into the Chat
-   project set up for cookbook formatting. It reshapes the columns to match the sheet and
-   **flags any categorization it isn't sure about as `UNSURE`** — scan the output for
-   `UNSURE` and fix those rows by hand before continuing.
-4. **Paste the results into the cookbook library Google Sheet.** Append the formatted rows
-   to the recipe tab, matching the existing columns (Book title, Author, Recipe name,
-   Page #, Category, Main ingredient, …). Column order doesn't matter — they're matched by
-   name.
-5. **Fill Cuisine and Diet for the new rows.** Use the values and rules on the sheet's
-   **Tagging rules** tab. Then wait about five minutes, or open `/api/meta?refresh=1`, and
-   the new book appears in search and in the **Cuisine** filter. Details are in
+1. **Add the book to your [CookShelf](https://www.cookshelf.app/) shelf.** Scan its
+   barcode in the app or search for it on cookshelf.app. If the book isn't indexed yet,
+   tap **Request Index** and wait for CookShelf's email.
+2. **Print the book's recipe list to PDF.** Open the book on cookshelf.app, scroll to its
+   **Table of contents**, and print the page to PDF (done with CookShelf's permission).
+   Check that the PDF ends with the book's last recipe; a long list can stop printing
+   where the page stopped loading.
+3. **Turn the PDF into rows in the Cookbook importer Chat project.** Upload the PDF. The
+   project lists every recipe with its page number, assigns Category, Main ingredient,
+   Cuisine and Diet, and **flags anything it isn't sure about as `UNSURE`**. It checks its
+   row count against the "N RECIPES" count on the PDF. Fix the `UNSURE` rows before
+   continuing.
+4. **Paste the results into the cookbook library Google Sheet.** Paste into column A of
+   the first empty row of the Catalogue tab. The output follows the tab's column order
+   (Book title through Diet, columns A to M).
+5. **Check Cuisine and Diet for the new rows** against the sheet's **Tagging rules** tab.
+   Then wait about five minutes, or open `/api/meta?refresh=1`, and the new book appears
+   in search and in the **Cuisine** filter. Details are in
    [Cuisine filter](#optional-write-back-and-the-cuisine-filter) above.
 
 > Tip: Google's published CSV can lag a few minutes behind edits to the sheet. If new rows
