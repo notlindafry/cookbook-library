@@ -10,8 +10,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/lib/*.test.mjs",
-    "find-urls": "node scripts/find-recipe-urls.mjs",
-    "tag-cuisines": "node scripts/tag-cuisines.mjs"
+    "find-urls": "node scripts/find-recipe-urls.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",

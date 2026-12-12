@@ -34,7 +34,8 @@ If no API key is configured, the app gracefully falls back to keyword search.
 - **Want to make** — one tap to surface everything tagged "I really want to make this."
 - **More like this** — on any result, find related recipes.
 - **Filters** — category, main ingredient, verdict, book, author, exclude-ingredient,
-  cuisine (when pre-tagged), "not tried yet," and "has a link." All multi-select.
+  cuisine (from the sheet's Cuisine column), "not tried yet," and "has a link." All
+  multi-select.
 - **Installable (PWA)** — add it to your phone's home screen.
 - **Password-protected** with rate limiting, CSRF protection, and hardened headers.
 - **Optional write-back** — set a verdict or prep note from the app (see below).
@@ -62,7 +63,8 @@ values (.csv)** → **Publish**. Copy the URL (it looks like
 The app expects your existing columns: **Book title, Author, Recipe name,
 Page #, Category, Main ingredient, Recipe link, Tried tag, Prep notes.** Column order
 doesn't matter — they're matched by name. Add an optional **Rejected links** column to
-have the app remember URLs you reject, so the finder never proposes them again.
+have the app remember URLs you reject, so the finder never proposes them again, and an
+optional **Cuisine** column to power the Cuisine filter (see below).
 
 ### 2. Configure environment variables
 
@@ -152,7 +154,7 @@ also invalidates all existing sessions) and your Anthropic key.
 
 ---
 
-## Optional: write-back and cuisine tagging
+## Optional: write-back, and the cuisine filter
 
 **Write-back** (set a verdict / prep note from the app) is read-only until you configure
 a Google service account:
@@ -168,41 +170,32 @@ refuses if it no longer matches — so a row-mapping drift can never overwrite t
 recipe. Writes use `RAW` mode, so a note starting with `=` is stored as text, not a
 formula. (Assumes the recipe tab has a single header row at row 1.)
 
-**Cuisine filter (automated).** The app shows a **Cuisine** filter driven by
-`data/cuisines.json`, which is kept current for you by a scheduled GitHub Action — no
-terminal, no manual re-runs.
+**Cuisine filter.** The app's **Cuisine** filter, the cuisine shown on each recipe card, and
+cuisine matching in search all come from the sheet's **Cuisine** column. Its values follow
+the sheet's **Tagging rules** tab, so you control the list.
 
-- **How it stays current.** The **Tag cuisines** workflow
-  (`.github/workflows/tag-cuisines.yml`) runs daily and on demand. It calls
-  `npm run tag-cuisines`, which reads your sheet, tags **only recipes it hasn't seen
-  before** (incremental — no re-tagging the whole catalogue, no wasted API calls), merges
-  them into `data/cuisines.json`, and commits the file **only when something changed**.
-  Vercel then redeploys on its own. A run that finds no new recipes rewrites the file
-  byte-for-byte and produces no commit.
-- **One secret to add (one time).** The link finder already put `ANTHROPIC_API_KEY` in the
-  repo's secrets, so the only new secret is the sheet link. In the repo:
-  **Settings → Secrets and variables → Actions → New repository secret**. Name it
-  `SHEET_CSV_URL` and set it to the published CSV link (the `output=csv` link — the same one
-  in your local `.env`, **not** the sheet's edit URL). `ANTHROPIC_MODEL` is optional; unset,
-  the script uses `claude-haiku-4-5`.
-- **Run it on demand.** Actions tab → **Tag cuisines** → **Run workflow** for an immediate
-  pass, or just wait for the daily run. (Google's published CSV can lag a few minutes behind
-  sheet edits; if a run right after adding books shows a low "new to tag" count, wait a
-  couple of minutes and re-run.)
-- **Locally (optional).** `SHEET_CSV_URL=... ANTHROPIC_API_KEY=... npm run tag-cuisines`
-  does the same incremental tagging and writes `data/cuisines.json`; commit it.
-
-Because the repo is public, note that the workflow uses only `schedule` and
-`workflow_dispatch` (never a `pull_request` trigger), so repo secrets are never exposed to
-fork PRs; `data/cuisines.json` holds only cuisine strings — no secrets, no personal data.
+- **Editing.** Change a Cuisine cell and the app picks it up within the sheet cache TTL
+  (`SHEET_CACHE_TTL_SECONDS`, 5 minutes by default), or at once via `/api/meta?refresh=1`.
+  No redeploy is needed.
+- **Blank or `N/A`.** A blank cell, or `N/A` (used for drinks and plain breads), means the
+  recipe has no cuisine and does not appear under any cuisine in the filter.
+- **Cleaning.** Values are trimmed, control characters are removed, and values longer than
+  60 characters are ignored (`scripts/lib/cuisine.mjs`). The filter shows at most 100
+  distinct values.
+- **Search.** The natural-language parser is given the catalogue's own cuisine list, so a
+  query for "Puerto Rican" or "Hawaiian" maps to the values you use (for example Caribbean
+  or Pacific Islander).
+- **Missing values.** To find rows with no cuisine, put
+  `=COUNTIFS(Catalogue!D2:D, "<>", Catalogue!L2:L, "")` in any empty cell (adjust the
+  column letters if the Cuisine column moves).
 
 ---
 
 ## Updating the cookbook library (adding a new book)
 
 This is the recurring routine for adding a cookbook to the catalogue. Do these five steps
-in order; after the last one, the app updates itself — new recipes show up in search, and
-the live **Cuisine** filter re-tags only what's new.
+in order; after the last one, the new recipes show up in search and in the **Cuisine**
+filter.
 
 1. **Load the book's ISBN into your [Eat Your Books](https://www.eatyourbooks.com/)
    library.** This indexes the book so its recipes become available to export.
@@ -217,15 +210,13 @@ the live **Cuisine** filter re-tags only what's new.
    to the recipe tab, matching the existing columns (Book title, Author, Recipe name,
    Page #, Category, Main ingredient, …). Column order doesn't matter — they're matched by
    name.
-5. **Run the Tag cuisines Action.** Actions tab → **Tag cuisines** → **Run workflow** (or
-   wait for the daily run). It tags **only the newly-added recipes**, commits
-   `data/cuisines.json` if anything changed, and Vercel redeploys — so the new book lands in
-   search and in the **Cuisine** filter automatically. Setup and behavior details are in
-   [Cuisine filter (automated)](#optional-write-back-and-cuisine-tagging) above.
+5. **Fill Cuisine and Diet for the new rows.** Use the values and rules on the sheet's
+   **Tagging rules** tab. Then wait about five minutes, or open `/api/meta?refresh=1`, and
+   the new book appears in search and in the **Cuisine** filter. Details are in
+   [Cuisine filter](#optional-write-back-and-the-cuisine-filter) above.
 
-> Tip: the published CSV Google exposes to the Action can lag a few minutes behind edits to
-> the sheet. If step 5 reports a low "new to tag" count right after pasting, wait a couple
-> of minutes and re-run the workflow.
+> Tip: Google's published CSV can lag a few minutes behind edits to the sheet. If new rows
+> don't appear after a refresh, wait a couple of minutes and refresh again.
 
 ---
 
@@ -344,8 +335,7 @@ lib/
   types.ts            # shared types
 scripts/
   find-recipe-urls.mjs    # scan trusted sites for recipe links, write to the sheet
-  tag-cuisines.mjs        # incrementally tag cuisines (only new recipes), merge into data/cuisines.json
-  lib/                    # reputation map, URL safety, validation gate, matching (+ tests)
+  lib/                    # reputation map, URL safety, cuisine cleaning, validation gate, matching (+ tests)
 ```
 
 ## Cost

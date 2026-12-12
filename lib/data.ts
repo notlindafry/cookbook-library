@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import type { Recipe } from "./types";
-import cuisineMap from "@/data/cuisines.json";
+import { normalizeCuisine } from "@/scripts/lib/cuisine.mjs";
 
 interface SheetMeta {
   /** 0-based column index of each writable/keyable field in the source sheet. */
@@ -21,14 +21,6 @@ interface CacheEntry {
 
 let cache: CacheEntry | null = null;
 
-const CUISINES = cuisineMap as Record<string, string>;
-export const cuisineTaggingAvailable = Object.keys(CUISINES).length > 0;
-
-/** Stable key linking a recipe to its pre-tagged cuisine. Must match the generator. */
-export function cuisineKey(book: string, name: string): string {
-  return `${book}::${name}`.toLowerCase().replace(/\s+/g, " ").trim();
-}
-
 function ttlMs(): number {
   const seconds = Number(process.env.SHEET_CACHE_TTL_SECONDS ?? 300);
   return (Number.isFinite(seconds) && seconds > 0 ? seconds : 300) * 1000;
@@ -36,6 +28,8 @@ function ttlMs(): number {
 
 function mapHeader(raw: string): keyof Recipe | null {
   const h = raw.toLowerCase().replace(/\s+/g, " ").trim();
+  // Exact match, so a future header such as "Cuisine notes" is not captured.
+  if (h === "cuisine") return "cuisine";
   if (h.includes("book")) return "book";
   if (h.includes("author")) return "author";
   if (h.includes("recipe name") || h === "name" || h === "recipe") return "name";
@@ -94,7 +88,11 @@ function rowToRecipe(
         .split(/\s+/)
         .map((s) => s.trim())
         .filter(Boolean);
-    } else if (field !== "id" && field !== "row" && field !== "cuisine") {
+    } else if (field === "cuisine") {
+      // Hand-typed cell: cleaned and bounded before it reaches the UI or a prompt.
+      const cuisine = normalizeCuisine(clean);
+      if (cuisine) recipe.cuisine = cuisine;
+    } else if (field !== "id" && field !== "row") {
       (recipe[field] as string) = clean;
     }
   }
@@ -105,10 +103,6 @@ function rowToRecipe(
   // Skip blank rows and non-data rows (legend/summary tables).
   if (!recipe.name && !recipe.book) return null;
 
-  if (cuisineTaggingAvailable) {
-    const c = CUISINES[cuisineKey(recipe.book, recipe.name)];
-    if (c) recipe.cuisine = c;
-  }
   return recipe;
 }
 

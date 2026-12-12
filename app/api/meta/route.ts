@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRecipes, cuisineTaggingAvailable } from "@/lib/data";
+import { getRecipes } from "@/lib/data";
+import { distinctCuisines } from "@/scripts/lib/cuisine.mjs";
 import { aiAvailable } from "@/lib/search";
 import { writeEnabled } from "@/lib/sheets";
 import { guard, serverError, sessionRole } from "@/lib/api";
@@ -27,16 +28,16 @@ export async function GET(req: NextRequest) {
       getRecipes(forceRefresh),
       sessionRole(req),
     ]);
+    // Cuisine comes from the sheet's Cuisine column (see lib/data.ts).
+    const cuisines: string[] = distinctCuisines(recipes.map((r) => r.cuisine));
     const meta: MetaResponse = {
       totalRecipes: recipes.length,
       books: sortedUnique(recipes.map((r) => r.book)),
       authors: sortedUnique(recipes.map((r) => r.author)),
-      cuisines: sortedUnique(
-        recipes.map((r) => r.cuisine ?? "").filter(Boolean),
-      ),
+      cuisines,
       features: {
         ai: aiAvailable(),
-        cuisine: cuisineTaggingAvailable,
+        cuisine: cuisines.length > 0,
         writeback: writeEnabled(),
         canEdit: writeEnabled() && role === "owner",
       },
